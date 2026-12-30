@@ -40,6 +40,8 @@ label{font-weight:600}
 .tiles i:nth-child(3){background:var(--red);color:#fff;transform:rotate(-3deg)}
 .tiles i:nth-child(4){background:#fff;transform:translateY(-8px) rotate(8deg)}
 .lob{display:grid;gap:0 16px;align-items:start}
+.wait .tiles i{animation:hop 1.6s ease-in-out infinite}.wait .tiles i:nth-child(2){animation-delay:.15s}.wait .tiles i:nth-child(3){animation-delay:.3s}.wait .tiles i:nth-child(4){animation-delay:.45s}
+@keyframes hop{0%,60%,100%{translate:0 0}30%{translate:0 -12px}}
 @media(min-width:800px){.lob{grid-template-columns:1fr 1fr}}
 .qr{width:min(100%,330px);margin:auto}.qr svg{display:block;width:100%;height:auto}
 .code{font:800 40px/1 Grandstander,sans-serif;letter-spacing:.12em;text-align:center}
@@ -2596,10 +2598,16 @@ function home(){
 }
 let qrFor='',qrSvg='';
 function qr(){const l=link();if(qrFor!==l){const q=qrcode(0,'M');q.addData(l);q.make();qrSvg=q.createSvgTag({cellSize:4,margin:8,scalable:true});qrFor=l}return qrSvg}
+function waitV(){
+  const o=S.players.filter(p=>p.on),hn=S.players.find(p=>p.id===S.host)?.name;
+  return top_('Petit Bac')+`<div class="hero wait"><div class="tiles" aria-hidden="true"><i>B</i><i>A</i><i>C</i><i>!</i></div><h1>Tu es dans la partie !</h1><p role="status">En attente : ${hn?esc(hn):'l’hôte'} va lancer le jeu. Garde cette page ouverte, la lettre s’affichera toute seule.</p></div>
+  <section class="sheet"><h3>${o.length} joueur${s_(o.length)} prêt${s_(o.length)}</h3><ul class="pl">${o.map(p=>`<li><span>${esc(p.name)}${p.id===me?' (toi)':''}${p.id===S.host?' · hôte':''}</span></li>`).join('')}</ul></section>`;
+}
 function lobby(){
+  if(role!=='host')return waitV();
   const h=role==='host',local=!/^https?:$/.test(location.protocol);
   const list=`<section class="sheet"><h2>${S.players.length} joueur${s_(S.players.length)}</h2><ul class="pl">${S.players.map(p=>`<li class="${p.on?'':'off'}"><span>${esc(p.name)}${p.id===me?' (toi)':''}</span>${p.on?'':'<small class="mut">absent</small>'}${h&&p.id!==me?`<button data-a="kick" data-v="${esc(p.id)}" aria-label="Retirer ${esc(p.name)}">Retirer</button>`:''}</li>`).join('')||'<li class="mut">En attente du premier joueur…</li>'}</ul>
-  ${h?`<button class="go" data-a="start" ${S.players.length&&S.cats.length?'':'disabled'}>Lancer la partie</button>`:'<p class="mut">L’hôte lance la partie quand tout le monde est là.</p>'}</section>`;
+  ${h?`<button class="go" data-a="start" ${S.players.length&&S.cats.length?'':'disabled'}>Lancer la partie</button>`:''}</section>`;
   const inv=`<section class="sheet"><h2>Scannez pour jouer</h2>${local?'<p class="err">Cette page est ouverte comme un simple fichier : mets-la en ligne pour que le QR code marche sur les autres téléphones.</p>':''}<div class="qr" role="img" aria-label="QR code de la partie">${qr()}</div><p class="code">${esc(code)}</p><button data-a="share">Partager le lien</button></section>`;
   const opts=[...CATS,...S.extra];
   const set=`<section class="sheet"><h2>Réglages</h2>
@@ -2609,8 +2617,7 @@ function lobby(){
   <div class="chips">${chip('hard','',S.hard,'Lettres difficiles (K, Q, W, X, Y, Z)')}</div>
   <h3>${S.cats.length} catégorie${s_(S.cats.length)} (${MAXC} maximum)</h3><div class="chips">${opts.map(c=>chip('cat',c,S.cats.includes(c),c)).join('')}</div>
   <div class="row"><div class="f"><label for="own">Ta propre catégorie</label><input id="own" data-keep maxlength="30" autocomplete="off"></div><button data-a="own" style="align-self:end">Ajouter</button></div></section>`;
-  const see=`<section class="sheet"><h3>${S.rounds} manches de ${S.dur} secondes</h3><p>${S.cats.map(esc).join(', ')}</p></section>`;
-  return top_('Petit Bac')+`<div class="lob"><div>${inv}</div><div>${list}${h?set:see}</div></div>`;
+  return top_('Petit Bac')+`<div class="lob"><div>${inv}</div><div>${list}${set}</div></div>`;
 }
 const board=()=>`<ul class="pl">${ranks().map(p=>`<li class="${p.rank===1&&p.score?'first':''}"><span class="n" style="flex:none">${p.rank}</span><span>${esc(p.name)}${p.id===me?' (toi)':''}</span>${S.gain[p.id]!=null&&S.phase==='scores'?`<small class="mut">+${+S.gain[p.id]}</small>`:''}<strong>${+p.score}</strong></li>`).join('')}</ul>`;
 function reviewV(){
