@@ -56,7 +56,10 @@ ul{list-style:none;margin:0;padding:0}
 .pl .n{width:28px;font-weight:700;color:var(--mut)}
 .pl .first{background:var(--yel);border-radius:10px;padding:0 10px;margin:0 -10px;border:0}
 .pl .first .n,.pl .first .mut{color:var(--ink)}
-.bar{position:sticky;top:0;z-index:2;background:var(--blue);color:#fff;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:8px 0 12px}
+.play{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100dvh);display:flex;flex-direction:column;background:var(--blue)}
+.play>*{width:100%;max-width:680px;margin:0 auto;padding-inline:16px!important}
+.roll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:28px}.roll .sheet{margin-top:4px}
+.bar{flex:none;background:var(--blue);color:#fff;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:8px 0 12px}
 .let{font:800 46px/1 Grandstander,sans-serif;width:66px;height:66px;padding-top:6px;border-radius:14px;background:var(--yel);color:var(--ink);display:grid;place-items:center}
 .clock{font:800 38px/1 Grandstander,sans-serif;font-variant-numeric:tabular-nums}
 .clock.hot{color:var(--yel)}
@@ -76,6 +79,7 @@ ul{list-style:none;margin:0;padding:0}
 .word strong{justify-self:end;font:800 22px/1 Grandstander,sans-serif;white-space:nowrap}
 .word button{min-height:44px;padding:6px 14px;font-size:15px}.word button[aria-pressed=true]{background:var(--red);color:#fff}
 #net{position:fixed;inset:auto 0 0;background:var(--red);color:#fff;font-weight:700;text-align:center;padding:12px 16px;z-index:9}
+@media(max-height:480px){.bar .let{width:48px;height:48px;font-size:32px}.bar .clock{font-size:30px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -2633,10 +2637,10 @@ function scores(){
 }
 function playV(){
   const inIt=S.players.some(p=>p.id===me);
-  return `<div class="bar"><div class="let">${esc(S.letter)}</div><div class="track"><i id="track"></i></div><div class="clock" id="clock" role="timer"></div></div>
+  return `<div class="play"><div class="bar"><div class="let">${esc(S.letter)}</div><div class="track"><i id="track"></i></div><div class="clock" id="clock" role="timer"></div></div><div class="roll">
   ${inIt?`<section class="sheet copy">${S.cats.map((c,i)=>`<div><label for="a${i}">${esc(c)}</label><input id="a${i}" data-i="${i}" maxlength="40" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="${i<S.cats.length-1?'next':'done'}" value="${esc(mine[i])}"></div>`).join('')}</section>
   <p id="info" style="color:#fff;font-weight:600;padding:16px 0;min-height:56px" role="status"></p>${S.stop!=='non'?'<button class="go stop" data-a="stop" id="stopb">J’ai fini !</button>':''}`
-  :`<section class="sheet"><h2>À vos téléphones !</h2><p>${S.cats.map(esc).join(', ')}</p></section><p id="info" style="color:#fff;font-weight:600;padding:16px 0" role="status"></p>`}`;
+  :`<section class="sheet"><h2>À vos téléphones !</h2><p>${S.cats.map(esc).join(', ')}</p></section><p id="info" style="color:#fff;font-weight:600;padding:16px 0" role="status"></p>`}</div></div>`;
 }
 function paint(){
   if(!S||S.phase!=='play')return;
@@ -2716,6 +2720,15 @@ app.addEventListener('keydown',e=>{
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&role){wake();if(net&&!net.connected)net.reconnect();tick();if(role==='guest')send({t:'ping'})}});
 addEventListener('hashchange',()=>{const h=location.hash.slice(1).toUpperCase();if(h&&h!==code)location.reload()});
+
+// Le clavier du téléphone réduit et décale la zone visible : l'écran de jeu suit cette zone,
+// pour que la lettre et le chrono restent toujours en haut.
+const vv=window.visualViewport;
+const fit=()=>{const d=document.documentElement.style;d.setProperty('--vt',Math.max(0,vv.offsetTop)+'px');d.setProperty('--vh',vv.height+'px')};
+if(vv){
+  fit();vv.addEventListener('scroll',fit);
+  vv.addEventListener('resize',()=>{fit();const e=document.activeElement;if(e?.dataset?.i!=null)e.scrollIntoView({block:'center'})});
+}
 
 /* ---------- Démarrage, avec reprise après rechargement ---------- */
 const ses=store.get('session'),h0=location.hash.slice(1).toUpperCase();
