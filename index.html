@@ -84,6 +84,9 @@ ul{list-style:none;margin:0;padding:0}
 .podium+.sheet{margin-top:0}
 @keyframes monte{from{transform:scaleY(0)}}
 .ref{grid-column:1/-1;color:var(--red);font-weight:700;font-size:15px}.word .sp{grid-column:1/-1;justify-self:start;font-size:14px}
+.fam{border-bottom:1px solid var(--line)}.fam summary{display:flex;align-items:center;gap:10px;min-height:52px;font-weight:700;cursor:pointer;list-style:none}
+.fam summary::-webkit-details-marker{display:none}.fam summary::before{content:"";width:9px;height:9px;border:solid var(--blue);border-width:0 3px 3px 0;transform:rotate(-45deg);margin:0 4px}.fam[open] summary::before{transform:rotate(45deg)}
+.fam small{margin-left:auto;font-size:14px;color:var(--mut)}.fam .chips{padding:2px 0 16px}.fam .chip{text-align:left}
 .word{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .word:last-child{border:0}
 .word b{font:20px/1.7 "Playwrite FR Moderne",cursive;color:var(--blue);overflow-wrap:anywhere}
@@ -2419,7 +2422,14 @@ var qrcode = function() {
 /* ---------- Réglages ---------- */
 // Relais de messages publics et gratuits. La 1re lettre du code de partie indique lequel est utilisé.
 const RELAYS={A:'wss://broker.emqx.io:8084/mqtt',B:'wss://broker.hivemq.com:8884/mqtt',C:'wss://test.mosquitto.org:8081/mqtt'};
-const CATS=['Prénom','Animal','Pays ou ville','Fruit ou légume','Métier','Objet','Célébrité','Film ou série','Marque','Plat ou dessert','Sport','Partie du corps','Chanson ou artiste','Personnage de fiction','Excuse de retard','Chose dans un sac'];
+const FAMILIES={
+  'Classiques':['Prénom','Animal','Pays ou ville','Fruit ou légume','Métier','Objet','Célébrité','Film ou série','Marque','Plat ou dessert','Sport','Partie du corps','Chanson ou artiste','Personnage de fiction','Fleur ou arbre','Boisson','Instrument de musique','Moyen de transport','Dessert ou bonbon','Monument ou lieu célèbre','Titre de livre ou de BD'],
+  'Faciles, pour les petits':['Couleur','Vêtement','Jouet ou jeu','Chose à l’école','Dessin animé','Chose qui roule','Dans la cuisine'],
+  'Pour rire':['Excuse de retard','Chose dans un sac','Cadeau raté','Chose qui sent mauvais','Ce qu’on crie quand on se cogne','Nom de super-héros inventé','Raison de ne pas ranger sa chambre','Chose à ne pas dire à mamie','Sous le lit'],
+  'Plus difficiles':['Capitale','Personnage historique','Mot anglais','Qualité ou défaut','Verbe','Chose plus petite qu’une fourmi'],
+  'Spécial réveillon':['Plat de fête','Bonne résolution','Chose qui brille','Souvenir de 2026']
+};
+const CATS=Object.values(FAMILIES).flat();
 const EASY='ABCDEFGHIJLMNOPRSTUV',HARD='KQWXYZ',ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MAXP=20,MAXC=12;
 
@@ -2493,7 +2503,7 @@ function index(L){
   return IDX[L]=m;
 }
 // Catégories où un mot inconnu a souvent raison (noms propres, titres) : on n'y corrige rien.
-const FREE=new Set(['Prénom','Célébrité','Film ou série','Marque','Chanson ou artiste','Personnage de fiction','Excuse de retard']);
+const FREE=new Set(['Prénom','Célébrité','Film ou série','Marque','Chanson ou artiste','Personnage de fiction','Excuse de retard','Monument ou lieu célèbre','Titre de livre ou de BD','Dessin animé','Cadeau raté','Ce qu’on crie quand on se cogne','Nom de super-héros inventé','Raison de ne pas ranger sa chambre','Chose à ne pas dire à mamie','Personnage historique','Mot anglais','Verbe','Bonne résolution','Souvenir de 2026']);
 function correct(w,L,cat){
   if(!WORDS||FREE.has(cat)||known(w)||norm(w).length<3)return null;
   const place=/pays|ville|capitale|région/i.test(cat),n=norm(w).replace(/ /g,'');
@@ -2721,20 +2731,21 @@ function waitV(){
   return top_('Petit Bac')+`<div class="hero wait"><div class="tiles" aria-hidden="true"><i>B</i><i>A</i><i>C</i><i>!</i></div><h1>Tu es dans la partie !</h1><p role="status">En attente : ${hn?esc(hn):'l’hôte'} va lancer le jeu. Garde cette page ouverte, la lettre s’affichera toute seule.</p></div>
   <section class="sheet"><h3>${o.length} joueur${s_(o.length)} prêt${s_(o.length)}</h3><ul class="pl">${o.map(p=>`<li><span>${esc(p.name)}${p.id===me?' (toi)':''}${p.id===S.host?' · hôte':''}</span></li>`).join('')}</ul></section>`;
 }
+const opened=new Set(['Classiques','Tes catégories']); // familles dépliées dans les réglages
+app.addEventListener('toggle',e=>{const f=e.target.dataset?.f;if(f)e.target.open?opened.add(f):opened.delete(f)},true);
 function lobby(){
   if(role!=='host')return waitV();
   const h=role==='host',local=!/^https?:$/.test(location.protocol);
   const list=`<section class="sheet"><h2>${S.players.length} joueur${s_(S.players.length)}</h2><ul class="pl">${S.players.map(p=>`<li class="${p.on?'':'off'}"><span>${esc(p.name)}${p.id===me?' (toi)':''}</span>${p.on?'':'<small class="mut">absent</small>'}${h&&p.id!==me?`<button data-a="kick" data-v="${esc(p.id)}" aria-label="Retirer ${esc(p.name)}">Retirer</button>`:''}</li>`).join('')||'<li class="mut">En attente du premier joueur…</li>'}</ul>
   ${h?`<button class="go" data-a="start" ${S.players.length&&S.cats.length?'':'disabled'}>Lancer la partie</button>`:''}</section>`;
   const inv=`<section class="sheet"><h2>Scannez pour jouer</h2>${local?'<p class="err">Cette page est ouverte comme un simple fichier : mets-la en ligne pour que le QR code marche sur les autres téléphones.</p>':''}<div class="qr" role="img" aria-label="QR code de la partie">${qr()}</div><p class="code">${esc(code)}</p><button data-a="share">Partager le lien</button></section>`;
-  const opts=[...CATS,...S.extra];
   const set=`<section class="sheet"><h2>Réglages</h2>
   <div class="row"><div class="f"><label for="rounds">Manches</label><select id="rounds" data-set="rounds">${[3,5,7,10].map(n=>`<option ${n===S.rounds?'selected':''}>${n}</option>`).join('')}</select></div>
   <div class="f"><label for="dur">Durée</label><select id="dur" data-set="dur">${[[60,'1 min'],[90,'1 min 30'],[120,'2 min'],[180,'3 min']].map(([n,t])=>`<option value="${n}" ${n===S.dur?'selected':''}>${t}</option>`).join('')}</select></div></div>
   <div><label for="stop">Quand un joueur a fini</label><select id="stop" data-set="stop">${[['dix','Il reste 10 secondes aux autres'],['vingt','Il reste 20 secondes aux autres'],['net','La manche s’arrête net'],['non','On attend la fin du chrono']].map(([v,t])=>`<option value="${v}" ${v===S.stop?'selected':''}>${t}</option>`).join('')}</select></div>
   <div class="chips">${chip('hard','',S.hard,'Lettres difficiles (K, Q, W, X, Y, Z)')}</div>
   ${(l=>`<div class="row"><p class="mut f">${l?`${l} lettre${s_(l)} pas encore tirée${s_(l)}. Celles déjà jouées ne reviennent pas.`:'Toutes les lettres sont sorties, on repart de zéro.'}</p>${S.used.length?'<button data-a="fresh">Tout remettre</button>':''}</div>`)([...EASY+(S.hard?HARD:'')].filter(l=>!S.used.includes(l)).length)}
-  <h3>${S.cats.length} catégorie${s_(S.cats.length)} (${MAXC} maximum)</h3><div class="chips">${opts.map(c=>chip('cat',c,S.cats.includes(c),c)).join('')}</div>
+  <h3>${S.cats.length} catégorie${s_(S.cats.length)} (${MAXC} maximum)</h3>${S.cats.length>=MAXC?'<p class="mut">Maximum atteint : retire une catégorie pour en choisir une autre.</p>':''}<div>${Object.entries({...FAMILIES,...(S.extra.length?{'Tes catégories':S.extra}:{})}).map(([f,l])=>{const n=l.filter(c=>S.cats.includes(c)).length;return `<details class="fam" data-f="${esc(f)}" ${opened.has(f)?'open':''}><summary>${esc(f)}<small>${n?`${n} choisie${s_(n)}`:l.length}</small></summary><div class="chips">${l.map(c=>chip('cat',c,S.cats.includes(c),c)).join('')}</div></details>`}).join('')}</div>
   <div class="row"><div class="f"><label for="own">Ta propre catégorie</label><input id="own" data-keep maxlength="30" autocomplete="off"></div><button data-a="own" style="align-self:end">Ajouter</button></div></section>`;
   return top_('Petit Bac')+`<div class="lob"><div>${inv}</div><div>${list}${set}</div></div>`;
 }
