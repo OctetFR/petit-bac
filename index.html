@@ -75,6 +75,7 @@ ul{list-style:none;margin:0;padding:0}
 @keyframes ecoute{50%{box-shadow:0 0 0 8px #f7c3cd}}
 .hasmic .copy div{display:grid;grid-template-columns:1fr 52px;column-gap:8px;align-items:center}.hasmic .copy label{grid-column:1/-1}
 .mic{width:52px;min-height:48px;padding:0;border-radius:26px;display:grid;place-items:center;color:var(--blue)}
+.mic.prep{opacity:.5}
 .mic[aria-pressed=true]{background:var(--red);color:#fff;animation:ecoute 1s infinite}
 .podium{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;align-items:end;max-width:480px;margin-inline:auto}
 .podium li{text-align:center;color:#fff}.podium b{display:block;font:800 clamp(17px,5vw,24px)/1.15 Grandstander,sans-serif;overflow-wrap:anywhere;padding-bottom:8px}
@@ -2660,7 +2661,7 @@ function onState(v,old){
   if(!before||before.phase!==v.phase||before.round!==v.round||Math.abs(e-endAt)>700)endAt=e;
   const key=code+v.round;
   if(mineKey!==key){mineKey=key;const d=store.get('draft');mine=d&&d.key===key&&Array.isArray(d.a)?d.a:v.cats.map(()=>'')}
-  if(v.phase!=='play'&&rec)micStop();
+  if(v.phase!=='play'&&micSt!=='idle')micStop();
   if(inIt&&v.phase==='collect'&&before?.phase!=='collect'){navigator.vibrate?.(150);sendAns(true)}
   if(before&&before.round===v.round&&v.phase!=='lobby'){const f=v.done.filter(i=>i!==me&&!before.done.includes(i));if(f.length)flash(f)}
   view='game';
@@ -2815,25 +2816,60 @@ let lastKey='';const key=()=>view==='game'?S.phase+S.round:view;
 
 /* ---------- Réponse à la voix ---------- */
 const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null,micMsg='';
+let micMsg='';
 const micSay=t=>{micMsg='';paint();if(!t)return;clearTimeout(popT);$('#pop').innerHTML=`<div style="animation-duration:3s"><span>${esc(t)}</span></div>`;popT=setTimeout(()=>{$('#pop').textContent=''},3000)};
-function micStop(){const r=rec;rec=null;document.querySelectorAll('.mic').forEach(b=>b.setAttribute('aria-pressed','false'));try{r?.abort()}catch{}}
+// Les téléphones n'acceptent qu'une écoute à la fois et mettent un moment à la fermer. On garde donc un seul
+// objet d'écoute, on attend sa vraie fin avant de le relancer, et des minuteries le débloquent s'il reste muet.
+let R=null,micSt='idle',cur=null,nextMic=null,micT=0,tries=0;
+const after=(ms,f)=>{clearTimeout(micT);micT=setTimeout(f,ms)};
+function micUI(){
+  document.querySelectorAll('.mic').forEach(b=>{const i=+b.dataset.v,on=micSt==='on'&&cur?.i===i;b.setAttribute('aria-pressed',String(on));b.classList.toggle('prep',!on&&(nextMic===i||micSt==='start'&&cur?.i===i))});
+  micMsg=micSt==='on'?'Je t’écoute…':nextMic!=null||micSt==='start'?'Un instant…':'';paint();
+}
+function micFree(){              // l'écoute est vraiment finie : on peut passer à la suivante
+  clearTimeout(micT);micSt='idle';cur=null;const n=nextMic;nextMic=null;
+  if(n!=null&&S?.phase==='play')micOpen(n);else micUI();
+}
+function micReset(){const r=R;R=null;try{r?.abort()}catch{}}
+function micClose(){             // demande la fin, et force si elle ne vient pas
+  if(micSt==='idle')return micFree();
+  micSt='stop';micUI();try{R?.stop()}catch{}
+  after(1500,()=>{micReset();micFree()});
+}
+function micStop(){nextMic=null;cur=null;if(micSt!=='idle')micClose()}
 function mic(i){
-  const again=rec?.i===i;micStop();if(again)return micSay('');
-  const el=document.getElementById('a'+i),b=document.querySelector(`.mic[data-v="${i}"]`);if(!el||!b)return;
-  document.activeElement?.blur?.();
-  const r=new Rec,round=S.round,put=v=>{el.value=clean(v.replace(/[.!?…]+$/,''),40);el.dispatchEvent(new Event('input',{bubbles:true}))};
-  r.i=i;r.lang='fr-FR';r.interimResults=true;r.maxAlternatives=5;
+  tries=0;
+  if(micSt==='idle')return micOpen(i);
+  if(cur?.i===i&&micSt!=='stop')return micStop();
+  nextMic=i;if(micSt==='stop')micUI();else{cur=null;micClose()}
+}
+function micMake(){
+  const r=new Rec;r.lang='fr-FR';r.interimResults=true;r.continuous=false;r.maxAlternatives=5;
+  r.onstart=r.onaudiostart=()=>{if(R!==r||micSt!=='start')return;micSt='on';micUI();after(8000,()=>{micSay('Je n’ai rien entendu, réessaie.');micClose()})};
   r.onresult=e=>{
-    if(rec!==r||S?.phase!=='play'||S.round!==round)return;
-    const x=e.results[e.results.length-1],alt=[...x].map(a=>a.transcript.trim()).filter(Boolean);if(!alt.length)return;
-    put(alt.find(a=>fits(a,S.letter))||alt[0]);        // préfère une proposition qui commence par la bonne lettre
-    if(x.isFinal){micStop();micSay('')}
+    if(R!==r||!cur||S?.phase!=='play'||S.round!==cur.round)return;
+    const x=e.results[e.results.length-1],alt=[...x].map(a=>a.transcript.trim()).filter(Boolean),el=document.getElementById('a'+cur.i);if(!alt.length||!el)return;
+    const v=alt.find(a=>fits(a,S.letter))||alt[0];        // préfère une proposition qui commence par la bonne lettre
+    el.value=clean(v.replace(/[.!?…]+$/,''),40);el.dispatchEvent(new Event('input',{bubbles:true}));
+    if(micSt==='stop')return;
+    if(x.isFinal)micClose();else after(1600,micClose);     // certains téléphones n'envoient jamais de résultat final
   };
-  r.onerror=e=>{if(rec!==r)return;micStop();micSay({'not-allowed':'Autorise le micro dans les réglages du navigateur.','service-not-allowed':'La dictée est désactivée sur ce téléphone.','no-speech':'Je n’ai rien entendu, réessaie.',network:'La dictée a besoin d’internet.'}[e.error]||'Le micro n’a pas marché, réessaie.')};
-  r.onend=()=>{if(rec===r){micStop();micSay('')}};
-  rec=r;b.setAttribute('aria-pressed','true');micMsg='Je t’écoute…';paint();
-  try{r.start()}catch{micStop();micSay('Le micro n’a pas marché, réessaie.')}
+  r.onerror=e=>{
+    if(R!==r)return;
+    const t={'not-allowed':'Autorise le micro dans les réglages du navigateur.','service-not-allowed':'La dictée est désactivée sur ce téléphone.','no-speech':'Je n’ai rien entendu, réessaie.',network:'La dictée a besoin d’internet.'}[e.error];
+    if(e.error!=='aborted'&&micSt!=='stop')micSay(t||'Le micro n’a pas marché, réessaie.');
+    micSt='stop';micUI();after(1200,()=>{micReset();micFree()});
+  };
+  r.onend=()=>{if(R===r)micFree()};
+  return r;
+}
+function micOpen(i){
+  if(!document.getElementById('a'+i))return;
+  document.activeElement?.blur?.();
+  R??=micMake();cur={i,round:S.round};micSt='start';micUI();
+  const retry=()=>{micReset();if(tries++<1&&cur)after(400,()=>cur?micOpen(i):micFree());else{micSay('Le micro n’a pas démarré, réessaie.');micFree()}};
+  after(2500,retry);
+  try{R.start()}catch{retry()}
 }
 
 /* ---------- Actions ---------- */
