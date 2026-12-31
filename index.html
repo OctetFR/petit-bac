@@ -84,9 +84,7 @@ ul{list-style:none;margin:0;padding:0}
 .podium .p1 div{background:var(--yel);height:180px;animation-delay:.5s}.podium .p1 i{font-size:64px}.podium .p2 div{height:132px;animation-delay:.25s}
 .podium+.sheet{margin-top:0}
 @keyframes monte{from{transform:scaleY(0)}}
-.adj{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mut)}.word .adj b{font:800 20px/1 Grandstander,sans-serif;color:var(--ink);min-width:24px;text-align:center}.word .adj button{width:44px;padding:0;font-size:22px}.word .adj .x{width:auto;padding:0 12px;font-size:14px}
-.pl li:has(.pm){flex-wrap:wrap;padding-block:4px}.pl li:has(.pm) span:not(.n){flex:1 1 96px}
-.pl .pm{width:44px;min-height:44px;padding:0;font-size:22px}.pl .first .pm{background:#fff}.pl strong{min-width:26px;text-align:center}
+.adj{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mut)}.word .adj b{font:800 20px/1 Grandstander,sans-serif;color:var(--ink);min-width:24px;text-align:center}.word .adj button{width:44px;padding:0;font-size:22px}
 .ref{grid-column:1/-1;color:var(--red);font-weight:700;font-size:15px}.word .sp{grid-column:1/-1;justify-self:start;font-size:14px}
 .fam{border-bottom:1px solid var(--line)}.fam summary{display:flex;align-items:center;gap:10px;min-height:52px;font-weight:700;cursor:pointer;list-style:none}
 .fam summary::-webkit-details-marker{display:none}.fam summary::before{content:"";width:9px;height:9px;border:solid var(--blue);border-width:0 3px 3px 0;transform:rotate(-45deg);margin:0 4px}.fam[open] summary::before{transform:rotate(45deg)}
@@ -2756,7 +2754,7 @@ function lobby(){
   <div class="row"><div class="f"><label for="own">Ta propre catégorie</label><input id="own" data-keep maxlength="30" autocomplete="off"></div><button data-a="own" style="align-self:end">Ajouter</button></div></section>`;
   return top_('Petit Bac')+`<div class="lob"><div>${inv}</div><div>${list}${set}</div></div>`;
 }
-const board=()=>`<ul class="pl">${ranks().map(p=>`<li class="${p.rank===1&&p.score?'first':''}"><span class="n" style="flex:none">${p.rank}</span><span>${esc(p.name)}${p.id===me?' (toi)':''}</span>${S.gain[p.id]!=null&&S.phase==='scores'?`<small class="mut">+${+S.gain[p.id]}</small>`:''}${p.adj?`<small class="mut">(${p.adj>0?'+':''}${+p.adj} hôte)</small>`:''}${role==='host'?`<button class="pm" data-a="adj" data-v="${esc(p.id)}|-1" ${p.score?'':'disabled'} aria-label="Enlever un point à ${esc(p.name)}">−</button>`:''}<strong>${+p.score}</strong>${role==='host'?`<button class="pm" data-a="adj" data-v="${esc(p.id)}|1" aria-label="Ajouter un point à ${esc(p.name)}">+</button>`:''}</li>`).join('')}</ul>`;
+const board=()=>`<ul class="pl">${ranks().map(p=>`<li class="${p.rank===1&&p.score?'first':''}"><span class="n" style="flex:none">${p.rank}</span><span>${esc(p.name)}${p.id===me?' (toi)':''}</span>${S.gain[p.id]!=null&&S.phase==='scores'?`<small class="mut">+${+S.gain[p.id]}</small>`:''}<strong>${+p.score}</strong></li>`).join('')}</ul>`;
 const et=l=>l.length>1?l.slice(0,-1).join(', ')+' et '+l.at(-1):l[0]||'';
 function wordV(w){
   const inIt=S.players.some(p=>p.id===me),no=w.votes.includes(me),w0=[...new Set(w.v.map(x=>x.w).filter(x=>flat(x)!==flat(w.w)))],kinds=new Set(w.v.map(x=>norm(x.w))).size;
@@ -2764,7 +2762,7 @@ function wordV(w){
   ${inIt&&!w.bad&&!w.by.includes(me)?`<button data-a="vote" data-v="${esc(w.k)}" aria-pressed="${no}">${no?'Refusé':'Refuser'}</button>`:''}
   ${w.votes.length?`<p class="ref">Refusé par ${esc(et(w.votes.map(nm)))} (${w.votes.length} sur ${+w.need} pour annuler)</p>`:''}
   ${w.force!=null?`<p class="mut" style="grid-column:1/-1">Points modifiés par l’hôte</p>`:''}
-  ${role==='host'?`<div class="adj"><span>Points</span><button data-a="pt" data-v="${esc(w.k)}|-1" ${w.pts?'':'disabled'} aria-label="Enlever un point à ${esc(w.w)}">−</button><b>${+w.pts}</b><button data-a="pt" data-v="${esc(w.k)}|1" aria-label="Ajouter un point à ${esc(w.w)}">+</button>${w.force!=null?`<button class="x" data-a="pt" data-v="${esc(w.k)}|x">Rétablir</button>`:''}</div>`:''}
+  ${role==='host'?`<div class="adj"><span>Points</span><button data-a="pt" data-v="${esc(w.k)}|-1" ${w.pts?'':'disabled'} aria-label="Enlever un point à ${esc(w.w)}">−</button><b>${+w.pts}</b><button data-a="pt" data-v="${esc(w.k)}|1" ${w.pts<2?'':'disabled'} aria-label="Ajouter un point à ${esc(w.w)}">+</button></div>`:''}
   ${role==='host'&&kinds>1?`<button class="sp" data-a="split" data-v="${esc(w.k)}">Ce sont des mots différents : séparer</button>`:''}</div>`;
 }
 function reviewV(){
@@ -2954,8 +2952,7 @@ const hostAct={
   hard(){G.hard=!G.hard},
   cat(v){if(G.cats.includes(v))G.cats=G.cats.filter(c=>c!==v);else if(G.cats.length<MAXC)G.cats.push(v)},
   own(){const e=$('#own'),v=clean(e.value,30);e.value='';if(!v)return;const old=[...CATS,...G.extra].find(c=>flat(c)===flat(v))||v;if(old===v&&!CATS.includes(v)&&!G.extra.includes(v))G.extra.push(v);if(!G.cats.includes(old)&&G.cats.length<MAXC)G.cats.push(old)},
-  pt(v){const [k,d]=v.split('|'),w=G.words[G.cat]?.find(w=>w.k===k);if(!w||G.phase!=='review')return;if(d==='x')delete w.force;else w.force=Math.max(0,Math.min(10,w.pts+ +d));mark()},
-  adj(v){const [id,d]=v.split('|'),p=player(id);if(!p||p.score+ +d<0)return;p.score+= +d;p.adj=(p.adj||0)+ +d},
+  pt(v){const [k,d]=v.split('|'),w=G.words[G.cat]?.find(w=>w.k===k);if(!w||G.phase!=='review')return;w.force=Math.max(0,Math.min(2,w.pts+ +d));mark()},
   fresh(){G.used=[];store.set('letters',null)},
   split(v){const l=G.words[G.cat],i=l.findIndex(w=>w.k===v);if(i<0)return;const by={};for(const x of l[i].v)(by[norm(x.w)]??=[]).push(x);l.splice(i,1,...Object.values(by).map((g,n)=>({...entry(g,0,G.letter,'Prénom'),k:v+'_'+n})));mark()},
   start(){if(G.phase==='lobby'&&G.players.length&&G.cats.length)newRound();return 1},
@@ -2967,7 +2964,7 @@ const hostAct={
     G.phase='scores';
   },
   round(){if(G.phase!=='scores')return;if(G.round<G.rounds){newRound();return 1}G.phase='end'},
-  again(){G.players=G.players.filter(p=>p.on);for(const p of G.players){p.score=0;p.adj=0}Object.assign(G,{phase:'lobby',round:0,here:[],words:[],gain:{},ans:{}});store.set('draft',null);mineKey=''}
+  again(){G.players=G.players.filter(p=>p.on);for(const p of G.players)p.score=0;Object.assign(G,{phase:'lobby',round:0,here:[],words:[],gain:{},ans:{}});store.set('draft',null);mineKey=''}
 };
 app.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v;
